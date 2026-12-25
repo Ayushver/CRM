@@ -46,47 +46,51 @@ return <div className="shell"><aside className="sidebar"><div className="brand">
 
 type CallRecord={id:number;name:string;phone:string;time:string;duration:string;status:'Answered'|'Not answered'|'Busy';note:string};
 function SalesmanWorkspace({leads}:{leads:Lead[]}){
- const [calls,setCalls]=useState<CallRecord[]>([
-  {id:1,name:'Rahul Sharma',phone:'+91 98765 43210',time:'10:42 AM',duration:'08:24',status:'Answered',note:'Interested · Send quotation'},
-  {id:2,name:'Priya Patel',phone:'+91 98765 12340',time:'10:18 AM',duration:'00:00',status:'Not answered',note:'No response · Retry at 4 PM'},
-  {id:3,name:'Mohit Verma',phone:'+91 99887 76655',time:'09:56 AM',duration:'05:12',status:'Answered',note:'Asked for callback tomorrow'},
-  {id:4,name:'Sneha Jain',phone:'+91 91234 56780',time:'09:32 AM',duration:'00:00',status:'Busy',note:'Line busy · Try again'}
- ]);
- const [file,setFile]=useState<File|null>(null);const [shareMessage,setShareMessage]=useState('');const [selected,setSelected]=useState('Rahul Sharma');
- const answered=calls.filter(c=>c.status==='Answered').length;const missed=calls.length-answered;
+ const [calls,setCalls]=useState<CallRecord[]>([]);
+ const [file,setFile]=useState<File|null>(null);
+ const [shareMessage,setShareMessage]=useState('');
+ const [selected,setSelected]=useState('');
+ const [query,setQuery]=useState('');
+ const [filter,setFilter]=useState<'All'|'Hot'|'Warm'|'Cold'>('All');
+ const [activeLead,setActiveLead]=useState<number|null>(null);
+ const assigned=leads.filter(l=>filter==='All'||l.status===filter).filter(l=>(l.name+' '+l.phone+' '+l.company).toLowerCase().includes(query.toLowerCase()));
+ const totalTalkSeconds=calls.reduce((sum,c)=>{const [m,s]=c.duration.split(':').map(Number);return sum+(m||0)*60+(s||0);},0);
+ const talkLabel=totalTalkSeconds>=3600?Math.floor(totalTalkSeconds/3600)+'h '+Math.floor(totalTalkSeconds%3600/60)+'m':Math.floor(totalTalkSeconds/60)+'m';
+ const phoneLink=(phone:string)=>'tel:'+phone.replace(/[^+\\d]/g,'');
+ const startCall=(lead:Lead)=>{setSelected(lead.name);setActiveLead(lead.id);window.location.href=phoneLink(lead.phone);};
+ const callNext=()=>{const next=assigned.find(l=>l.id!==activeLead);if(next)startCall(next);};
+ const openWhatsApp=(lead:Lead)=>{window.open('https://wa.me/'+lead.phone.replace(/\\D/g,''),'_blank','noopener,noreferrer');};
  const pickFile=()=>document.getElementById('sales-file-input')?.click();
- const shareFile=async()=>{if(!file){setShareMessage('पहले कोई फाइल चुनें।');return;}const contact=leads.find(l=>l.name===selected);try{if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Share from Sales CRM',text:'Please find the attached file.'});setShareMessage('Share sheet खुल गई — WhatsApp चुनें।');}else{if(contact)window.open('https://wa.me/'+contact.phone.replace(/\\D/g,''),'_blank');setShareMessage('WhatsApp chat खुल गई। फाइल वहाँ Attach करके भेजें; इस browser में direct file-share उपलब्ध नहीं है।');}}catch{setShareMessage('Share cancel हुआ या browser ने अनुमति नहीं दी।');}};
- const addCall=(status:CallRecord['status'])=>{const person=leads.find(l=>l.name===selected);if(!person)return;setCalls(v=>[{id:Date.now(),name:person.name,phone:person.phone,time:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),duration:'00:00',status,note:status==='Answered'?'Call outcome update करें':'Follow-up required'},...v]);};
+ const shareFile=async()=>{if(!file){setShareMessage('पहले कोई फाइल चुनें।');return;}const contact=leads.find(l=>l.name===selected);if(!contact){setShareMessage('पहले ग्राहक चुनें।');return;}try{if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Sales CRM',text:'Please find the attached file.'});setShareMessage('Share sheet खुल गई — WhatsApp चुनें।');}else{openWhatsApp(contact);setShareMessage('WhatsApp Web खुल गया। वहाँ attachment आइकन से फाइल जोड़कर भेजें।');}}catch{setShareMessage('Share cancel हुआ या browser ने अनुमति नहीं दी।');}};
+ const addOutcome=(lead:Lead,status:CallRecord['status'])=>{setCalls(v=>[{id:Date.now(),name:lead.name,phone:lead.phone,time:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),duration:'00:00',status,note:status==='Answered'?'Answered · duration sync pending':'No answer · retry later'},...v]);};
  return <div className="salesman-page">
-  <div className="salesman-top"><div><span className="eyebrow">YOUR DAILY PERFORMANCE</span><h2>Good morning, Amit 👋</h2><p className="muted">यहाँ आपकी calls, talk time और follow-ups का पूरा हिसाब है।</p></div><div className="date-chip"><CalendarClock size={16}/> Today · {new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}</div></div>
+  <div className="salesman-top"><div><span className="eyebrow">YOUR DAILY WORKSPACE</span><h2>My assigned leads</h2><p className="muted">अपनी assigned leads देखें, कॉल करें और WhatsApp पर मैसेज भेजें।</p></div><div className="date-chip"><CalendarClock size={16}/> {new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}</div></div>
   <div className="sales-kpis">
-   <div className="sales-kpi"><span className="kpi-icon purple-k"><PhoneCall/></span><small>Total calls</small><strong>{calls.length+38}</strong><em>आज किए गए कॉल</em></div>
-   <div className="sales-kpi"><span className="kpi-icon green-k"><Timer/></span><small>Total talk time</small><strong>2h 18m</strong><em>औसत 4m 12s / answered call</em></div>
-   <div className="sales-kpi"><span className="kpi-icon blue-k"><CheckCircle2/></span><small>Answered</small><strong>{answered+24}</strong><em>कॉल उठाए गए</em></div>
-   <div className="sales-kpi"><span className="kpi-icon red-k"><XCircle/></span><small>Not answered</small><strong>{missed+10}</strong><em>Missed / Busy / No answer</em></div>
+   <div className="sales-kpi"><span className="kpi-icon purple-k"><Users/></span><small>Assigned leads</small><strong>{leads.length}</strong><em>आपको assign की गई कुल leads</em></div>
+   <div className="sales-kpi"><span className="kpi-icon green-k"><PhoneCall/></span><small>Calls logged</small><strong>{calls.length}</strong><em>इस session में दर्ज calls</em></div>
+   <div className="sales-kpi"><span className="kpi-icon blue-k"><CheckCircle2/></span><small>Answered</small><strong>{calls.filter(c=>c.status==='Answered').length}</strong><em>आपके दर्ज किए गए outcomes</em></div>
+   <div className="sales-kpi"><span className="kpi-icon red-k"><Timer/></span><small>Talk time</small><strong>{talkLabel}</strong><em>वास्तविक duration sync होने पर अपडेट होगा</em></div>
   </div>
+  <section className="panel lead-shortlist"><div className="sales-panel-head"><div><h2>Calling queue</h2><p className="muted">किसी lead पर Call दबाएँ या अगली lead पर जाएँ।</p></div><span className="count-badge">{assigned.length} leads</span></div>
+   <div className="lead-toolbar"><label className="lead-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="नाम, कंपनी या मोबाइल नंबर खोजें"/></label><select className="lead-filter" value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option>All</option><option>Hot</option><option>Warm</option><option>Cold</option></select><button className="primary next-call" onClick={callNext} disabled={!assigned.length}><PhoneCall size={15}/> Call next</button></div>
+   <div className="assigned-list">{assigned.map(l=><div className="assigned-lead" key={l.id}><div className="person"><span className="avatar\">{l.name.split(' ').map(x=>x[0]).join('').slice(0,2)}</span><div><b>{l.name}</b><small>{l.company} · {l.phone}</small></div></div><span className={'pill '+l.status.toLowerCase()}><i/>{l.status}</span><button className="lead-action call-action" onClick={()=>startCall(l)} title={'Call '+l.name}><PhoneCall size={16}/> Call</button><button className="lead-action wa-action" onClick={()=>{setSelected(l.name);openWhatsApp(l);}} title={'WhatsApp '+l.name}><MessageCircle size={17}/></button></div>)}
+   {!assigned.length&&<div className="empty-leads">इस filter में कोई lead नहीं मिली।</div>}</div>
+  </section>
   <div className="sales-main-grid">
-   <section className="panel call-panel"><div className="sales-panel-head"><div><h2>Call activity</h2><p className="muted">आपने किसको फोन लगाया और क्या नतीजा रहा</p></div><span className="today-tag">Today</span></div>
-    <div className="call-summary"><div><b>{calls.length+38}</b><small>Total calls</small></div><div><b>2h 18m</b><small>Talk time</small></div><div><b>68%</b><small>Answer rate</small></div></div>
-    <div className="call-list">{calls.map(call=><div className="call-row" key={call.id}><span className={'call-status-icon '+(call.status==='Answered'?'answered':call.status==='Busy'?'busy':'missed')}>{call.status==='Answered'?<CheckCircle2 size={17}/>:<XCircle size={17}/>}</span><div className="call-person"><b>{call.name}</b><small>{call.phone} · {call.time}</small><span>{call.note}</span></div><div className="call-meta"><b>{call.duration}</b><small className={call.status==='Answered'?'status-good':'status-bad'}>{call.status}</small></div><a className="call" href={'tel:'+call.phone.replaceAll(' ','')} title="Call again"><PhoneCall size={16}/></a></div>)}</div>
-    <button className="view-all" onClick={()=>setCalls(v=>[...v])}>View call history <ArrowUpRight size={15}/></button>
+   <section className="panel call-panel"><div className="sales-panel-head"><div><h2>Recent call outcomes</h2><p className="muted">कॉल के बाद outcome दर्ज करें।</p></div><span className="today-tag">This session</span></div>
+    {!calls.length?<div className="empty-leads">अभी कोई call outcome दर्ज नहीं है। कॉल के बाद नीचे से Answered या No answer चुनें।</div>:<div className="call-list">{calls.map(call=><div className="call-row" key={call.id}><span className={'call-status-icon '+(call.status==='Answered'?'answered':call.status==='Busy'?'busy':'missed')}>{call.status==='Answered'?<CheckCircle2 size={17}/>:<XCircle size={17}/>}</span><div className="call-person"><b>{call.name}</b><small>{call.phone} · {call.time}</small><span>{call.note}</span></div><div className="call-meta"><b>{call.duration}</b><small className={call.status==='Answered'?'status-good':'status-bad'}>{call.status}</small></div></div>)}</div>}
    </section>
-   <div className="sales-right-col">
-    <section className="panel follow-panel"><div className="sales-panel-head"><div><h2>Follow-ups due</h2><p className="muted">आज जिनसे दोबारा बात करनी है</p></div><span className="count-badge">5</span></div>
-     {[['Priya Patel','04:00 PM','No answer'],['Karan Mehta','04:30 PM','Quotation sent'],['Mohit Verma','Tomorrow','Callback']].map(([n,t,d])=><div className="sales-follow" key={n}><span className="follow-dot"/><div><b>{n}</b><small>{d}</small></div><time>{t}</time></div>)}
-    </section>
-    <section className="panel whatsapp-panel"><div className="wa-heading"><span><MessageCircle size={19}/></span><div><h2>WhatsApp file sharing</h2><p className="muted">Customer को quotation, PDF या image भेजें</p></div></div>
-     <label className="share-label">Customer चुनें</label><select value={selected} onChange={e=>setSelected(e.target.value)}>{leads.map(l=><option key={l.id}>{l.name}</option>)}</select>
-     <input id="sales-file-input" type="file" className="hidden-file" onChange={e=>{setFile(e.target.files?.[0]??null);setShareMessage('');}}/>
-     <button className="file-pick" onClick={pickFile}><Paperclip size={16}/><span>{file?file.name:'Choose file to share'}</span><FileUp size={17}/></button>
-     <button className="whatsapp-send" onClick={shareFile}><MessageCircle size={17}/> Share on WhatsApp</button>
-     {shareMessage&&<p className="share-feedback">{shareMessage}</p>}
-     <p className="share-note">फाइल शेयर करने से पहले customer और attachment जाँच लें। भेजने की पुष्टि WhatsApp में होगी।</p>
-    </section>
-   </div>
+   <section className="panel whatsapp-panel"><div className="wa-heading"><span><MessageCircle size={19}/></span><div><h2>WhatsApp file sharing</h2><p className="muted">PDF, quotation या image भेजें</p></div></div>
+    <label className="share-label">Customer चुनें</label><select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select customer</option>{leads.map(l=><option key={l.id} value={l.name}>{l.name} · {l.phone}</option>)}</select>
+    <input id="sales-file-input" type="file" className="hidden-file" onChange={e=>{setFile(e.target.files?.[0]??null);setShareMessage('');}}/>
+    <button className="file-pick" onClick={pickFile}><Paperclip size={16}/><span>{file?file.name:'Choose file to share'}</span><FileUp size={17}/></button>
+    <button className="whatsapp-send" onClick={shareFile}><MessageCircle size={17}/> Share on WhatsApp</button>
+    {shareMessage&&<p className="share-feedback">{shareMessage}</p>}
+    <p className="share-note">WhatsApp Web में फाइल attach करके Send दबाना होगा। CRM WhatsApp से बिना पुष्टि फाइल नहीं भेजेगा।</p>
+   </section>
   </div>
-  <section className="panel lead-shortlist"><div className="sales-panel-head"><div><h2>My assigned leads</h2><p className="muted">अपनी leads खोलें या सीधे कॉल करें</p></div><span className="count-badge">{leads.length}</span></div><div className="assigned-list">{leads.map(l=><div className="assigned-lead" key={l.id}><div className="person"><span className="avatar">{l.name.split(' ').map(x=>x[0]).join('').slice(0,2)}</span><div><b>{l.name}</b><small>{l.company} · {l.phone}</small></div></div><span className={'pill '+l.status.toLowerCase()}><i/>{l.status}</span><a href={'tel:'+l.phone.replaceAll(' ','')} className="primary call-cta"><PhoneCall size={15}/> Call</a></div>)}</div></section>
-  <p className="demo-warning">Demo metrics और call records हैं — वास्तविक SIM call logs, duration और WhatsApp delivery के लिए Android companion app / WhatsApp integration जोड़ना बाकी है।</p>
+  <section className="panel outcome-panel"><div className="sales-panel-head"><div><h2>Quick call outcome</h2><p className="muted">हाल में जिस ग्राहक को कॉल किया, उसका परिणाम दर्ज करें।</p></div></div><div className="outcome-controls"><select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select called lead</option>{leads.map(l=><option key={l.id} value={l.name}>{l.name}</option>)}</select><button className="outcome-yes" disabled={!leads.some(l=>l.name===selected)} onClick={()=>{const l=leads.find(x=>x.name===selected);if(l)addOutcome(l,'Answered');}}>Answered</button><button className="outcome-no" disabled={!leads.some(l=>l.name===selected)} onClick={()=>{const l=leads.find(x=>x.name===selected);if(l)addOutcome(l,'Not answered');}}>No answer</button></div></section>
+  <p className="demo-warning">अभी leads और call outcomes demo/session state में हैं। असली lead assignment, auto-dial queue, call duration और activity sync के लिए backend, login और Android/telephony integration जोड़ना बाकी है।</p>
  </div>;
 }
 
