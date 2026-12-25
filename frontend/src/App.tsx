@@ -29,7 +29,7 @@ const parseCsv=(text:string):Lead[]=>{
  const nameIndex=headers.findIndex(v=>['name','fullname','customername','leadname'].includes(v));
  const companyIndex=headers.findIndex(v=>['company','business','organisation','organization'].includes(v));
  if(phoneIndex<0)throw new Error('शीट में Phone या Mobile नाम का column जरूरी है।');
- return lines.slice(1).map((line,i)=>{const row=cells(line);const phone=row[phoneIndex]||'';return {id:Date.now()+i,name:(nameIndex>=0?row[nameIndex]:'')||'New lead',company:companyIndex>=0?row[companyIndex]||'—':'—',phone,status:'Warm' as const,owner:salesmen[i%salesmen.length],last:'Just imported'};}).filter(l=>l.phone.replace(/\\D/g,'').length>=10);
+ return lines.slice(1).map((line,i)=>{const row=cells(line);const phone=row[phoneIndex]||'';return {id:Date.now()+i,name:(nameIndex>=0?row[nameIndex]:'')||'New lead',company:companyIndex>=0?row[companyIndex]||'—':'—',phone,status:'Warm' as const,owner:salesmen[i%salesmen.length],last:'Just imported'};}).filter(l=>l.phone.replace(/\D/g,'').length>=10);
 };
 const onSheet=(file?:File)=>{if(!file)return;setUploadName(file.name);setUploadError('');setCsvRows([]);if(!file.name.toLowerCase().endsWith('.csv')){setUploadError('Google Sheet को File → Download → Comma-separated values (.csv) से डाउनलोड करके अपलोड करें।');return;}const reader=new FileReader();reader.onload=()=>{try{setCsvRows(parseCsv(String(reader.result||'')));}catch(e){setUploadError(e instanceof Error?e.message:'शीट पढ़ी नहीं जा सकी।');}};reader.onerror=()=>setUploadError('फाइल पढ़ने में समस्या आई।');reader.readAsText(file);};
 const importLeads=()=>{if(!csvRows.length)return;setLeads(current=>[...csvRows,...current]);setNotice(csvRows.length+' leads assigned in preview');setCsvRows([]);setUploadName('');setTab('Salesmen');};
@@ -56,10 +56,10 @@ function SalesmanWorkspace({leads}:{leads:Lead[]}){
  const assigned=leads.filter(l=>filter==='All'||l.status===filter).filter(l=>(l.name+' '+l.phone+' '+l.company).toLowerCase().includes(query.toLowerCase()));
  const totalTalkSeconds=calls.reduce((sum,c)=>{const [m,s]=c.duration.split(':').map(Number);return sum+(m||0)*60+(s||0);},0);
  const talkLabel=totalTalkSeconds>=3600?Math.floor(totalTalkSeconds/3600)+'h '+Math.floor(totalTalkSeconds%3600/60)+'m':Math.floor(totalTalkSeconds/60)+'m';
- const phoneLink=(phone:string)=>'tel:'+phone.replace(/[^+\\d]/g,'');
+ const phoneLink=(phone:string)=>'tel:'+phone.replace(/[^+\d]/g,'');
  const startCall=(lead:Lead)=>{setSelected(lead.name);setActiveLead(lead.id);window.location.href=phoneLink(lead.phone);};
  const callNext=()=>{const next=assigned.find(l=>l.id!==activeLead);if(next)startCall(next);};
- const openWhatsApp=(lead:Lead)=>{window.open('https://wa.me/'+lead.phone.replace(/\\D/g,''),'_blank','noopener,noreferrer');};
+ const openWhatsApp=(lead:Lead)=>{window.open('https://wa.me/'+lead.phone.replace(/\D/g,''),'_blank','noopener,noreferrer');};
  const pickFile=()=>document.getElementById('sales-file-input')?.click();
  const shareFile=async()=>{if(!file){setShareMessage('पहले कोई फाइल चुनें।');return;}const contact=leads.find(l=>l.name===selected);if(!contact){setShareMessage('पहले ग्राहक चुनें।');return;}try{if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Sales CRM',text:'Please find the attached file.'});setShareMessage('Share sheet खुल गई — WhatsApp चुनें।');}else{openWhatsApp(contact);setShareMessage('WhatsApp Web खुल गया। वहाँ attachment आइकन से फाइल जोड़कर भेजें।');}}catch{setShareMessage('Share cancel हुआ या browser ने अनुमति नहीं दी।');}};
  const addOutcome=(lead:Lead,status:CallRecord['status'])=>{setCalls(v=>[{id:Date.now(),name:lead.name,phone:lead.phone,time:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),duration:'00:00',status,note:status==='Answered'?'Answered · duration sync pending':'No answer · retry later'},...v]);};
