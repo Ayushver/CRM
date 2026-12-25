@@ -1,0 +1,4 @@
+const API_BASE_URL=(import.meta.env.VITE_API_BASE_URL as string|undefined)?.replace(/\/$/,'')??'';
+export type CreateLeadInput={name:string;phone:string;company?:string;priority?:'HOT'|'MEDIUM'|'COLD';assignedTo?:string};
+async function request<T>(path:string,init:RequestInit={}):Promise<T>{if(!API_BASE_URL)throw new Error('VITE_API_BASE_URL is not configured');const response=await fetch(API_BASE_URL+path,{...init,headers:{'Content-Type':'application/json',...(init.headers??{})}});if(!response.ok)throw new Error('API request failed: '+response.status);return response.status===204?undefined as T:response.json() as Promise<T>;}
+export const api={getLeads:()=>request<unknown[]>('/api/leads'),createLead:(lead:CreateLeadInput)=>request<unknown>('/api/leads',{method:'POST',body:JSON.stringify(lead)})};
